@@ -4,6 +4,10 @@ All notable changes to the Chartdown language and its reference implementation. 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A cell-anchored `blob` on a battlemap is drawn, and covers its whole circle** ([#456](https://github.com/Nossimonov/Chartdown/issues/456)). `water pool : blob F4 size=5` checked clean, drew nothing, and counted as one wet cell. It now draws at exactly its declared size, with `difficult` and the `core`/`edge` zones, and covers every cell whose centre is strictly inside the circle (spec 02 §9) for lints, sight, UVTT export and the scene alike. It is drawn as a true circle, not the organic mass of a region map, whose inward texture would leave covered cells unpainted. A document with such a blob may gain a coherence warning, because the lints could not see it before. A gridless-point blob ([#436](https://github.com/Nossimonov/Chartdown/issues/436)) and `ridge` are unchanged.
+
 ## [0.9.0] — 2026-10-10
 
 ### Added
