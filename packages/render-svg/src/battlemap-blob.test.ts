@@ -105,4 +105,16 @@ describe("what reasons about ground", () => {
     expect(warned("blob I6 size=5")).toBe(true);
     expect(warned("blob E6 size=5")).toBe(false);
   });
+
+  it("a blob of ground over an open courtyard is reported, as an area is", () => {
+    const floored = (shape: string): boolean =>
+      renderSource([
+        "map: battlemap", "grid: square 12x12", "scale: 5ft", "levels: upper ground", "level: ground",
+        "[terrain upper]", `grass g : ${shape}`,
+        "[structures ground]", "building yard : D4..H8 open", "  door : at A1.w",
+      ].join("\n")).diagnostics.some((d) => d.message.includes("floors it over"));
+    expect(floored("area D4..H8")).toBe(true);
+    expect(floored("blob F6 size=5")).toBe(true);
+    expect(floored("blob K11 size=3")).toBe(false);
+  });
 });

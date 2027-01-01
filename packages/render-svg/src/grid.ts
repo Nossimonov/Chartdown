@@ -205,7 +205,7 @@ export function blobDisc(p: Placement, pairs: { key: string; value: string }[], 
  * and a tie goes outside, so a blob never covers ground past its declared size.
  * Cells off the grid are ground nobody can stand on, so they are not covered.
  */
-function discCells({ centre, diameter }: Disc, bounds?: { cols: number; rows: number }): Map<string, Cell> {
+export function discCells({ centre, diameter }: Disc, bounds?: { cols: number; rows: number }): Map<string, Cell> {
   const cells = new Map<string, Cell>();
   const reach = Math.floor(diameter / 2);
   const last = { col: bounds?.cols ?? Infinity, row: bounds?.rows ?? Infinity };
