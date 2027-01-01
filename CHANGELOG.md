@@ -4,6 +4,10 @@ All notable changes to the Chartdown language and its reference implementation. 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`ink` reaches everything drawn in ink, and a zone reads `opacity`** ([#457](https://github.com/Nossimonov/Chartdown/issues/457)). [#286](https://github.com/Nossimonov/Chartdown/issues/286) gave document furniture the theme's `ink`; names, token and feature outlines, stair treads, the legend and hexcrawl glyphs still used the built-in constant, so no theme could print black names or put light ones on a dark sheet. They all ask the theme now. The `difficult` hatch is `ink` at 0.34, which is its old colour over paper to within 2/255. A region caption at a point takes its word's `fill`, as one along a course already did. `opacity=` on a battlemap zone word sets its tint, and `opacity=0` leaves the outline alone. With the default theme only the hatch changes.
+
 ## [0.9.0] — 2026-10-10
 
 ### Added

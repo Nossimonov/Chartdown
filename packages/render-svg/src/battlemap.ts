@@ -67,6 +67,10 @@ export function renderBattlemap(
   diagnostics: Diagnostic[],
   levelCtx?: LevelContext,
 ): void {
+  // Ink is a theme surface (spec 08 §2), asked for once and used by everything
+  // drawn below. Reaching for the constant is how most of the sheet came to
+  // ignore it (#286, #457).
+  const ink = model.theme.surface("ink", "fill", INK);
   const layers = {
     areas: [] as string[], paths: [] as string[], crossings: [] as string[], grid: [] as string[],
     structures: [] as string[], openings: [] as string[], roomLabels: [] as string[], features: [] as string[], zones: [] as string[], tokens: [] as string[], labels: [] as string[],
@@ -259,10 +263,13 @@ export function renderBattlemap(
     }
   }
 
-  // hatch pattern for difficult terrain
+  // Hatch pattern for difficult terrain. INK DRAWN QUIETLY, as the coordinates
+  // are (#286): the old literal, `#7a7264` at 0.5, is ink at 0.34 over paper to
+  // within 2/255 a channel, so the subduing is an opacity and the colour is the
+  // theme's (#457).
   body.push(
     `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse">` +
-      `<path d="M0,6 L6,0" stroke="#7a7264" stroke-width="1" opacity="0.5"/></pattern></defs>`,
+      `<path d="M0,6 L6,0" stroke="${ink}" stroke-width="1" opacity="0.34"/></pattern></defs>`,
   );
 
   for (const e of model.entities) {
@@ -353,7 +360,7 @@ export function renderBattlemap(
     // target, under 3/255 on every channel. So the subduing survives as an
     // opacity, which is a rendering choice, while the COLOUR comes from the
     // surface, which is the theme's to set.
-    const coordinateInk = model.theme.surface("ink", "fill", INK);
+    const coordinateInk = ink;
     for (let c = 1; c <= f.cols; c++) {
       layers.grid.push(text(colLetters(c), { x: MARGIN + (c - 0.5) * CELL, y: MARGIN - 7, "font-size": 9, fill: coordinateInk, opacity: 0.6, "text-anchor": "middle", "font-family": "sans-serif" }));
     }
@@ -1168,7 +1175,6 @@ export function renderBattlemap(
    * stairwell the map called stone.
    */
   function renderShaft(c: XY, into: string[]): void {
-    const ink = model.theme.surface("ink", "fill", INK);
     const half = CELL * 0.42;
     into.push(
       el("rect", {
@@ -1258,7 +1264,6 @@ export function renderBattlemap(
     // Falls back to the raw `to=` only when nothing resolved — an undeclared
     // level, which fails loud elsewhere (§8).
     const shown = levelCtx.levels[targetIdx] ?? to;
-    const ink = model.theme.surface("ink", "fill", INK);
     const themed =
       model.theme.glyphFor(chain, c.x, c.y, { state: up ? "up" : "down" }) ?? model.theme.glyphFor(chain, c.x, c.y);
     if (themed) {
@@ -1483,7 +1488,7 @@ export function renderBattlemap(
   function emitOverride(e: EntityNode, label: string, at: XY, into: string[]): boolean {
     const hint = overrideHints.get(e);
     if (!hint) return false;
-    const base = { "font-size": 10, fill: INK, "font-family": "sans-serif" } as const;
+    const base = { "font-size": 10, fill: ink, "font-family": "sans-serif" } as const;
     if (hint.kind === "at") {
       if (hint.target.kind === "point") {
         diagnostics.push({
@@ -1527,7 +1532,7 @@ export function renderBattlemap(
     const d = `M${fmt(ride[0]!.x)} ${fmt(ride[0]!.y)}` + ride.slice(1).map((q) => `L${fmt(q.x)} ${fmt(q.y)}`).join("");
     into.push(
       `<defs><path id="${pid}" d="${d}"/></defs>` +
-        `<text font-size="10" fill="${INK}" text-anchor="middle" font-family="sans-serif">` +
+        `<text font-size="10" fill="${ink}" text-anchor="middle" font-family="sans-serif">` +
         `<textPath href="#${pid}" startOffset="50%"><tspan dy="-3">${escapeText(label)}</tspan></textPath></text>`,
     );
     return true;
@@ -1626,7 +1631,7 @@ export function renderBattlemap(
       lettered.slice(1).map((p) => `L${fmt(p.x)} ${fmt(p.y)}`).join("");
     layers.roomLabels.push(
       `<defs><path id="${pid}" d="${d}"/></defs>` +
-        `<text font-size="9" fill="${INK}" opacity="0.85" text-anchor="middle" font-family="sans-serif"` +
+        `<text font-size="9" fill="${ink}" opacity="0.85" text-anchor="middle" font-family="sans-serif"` +
         `${model.labelsMode === "keyed" ? ' font-weight="bold"' : ""}>` +
         `<textPath href="#${pid}" startOffset="${offset}%"><tspan dy="-3">${escapeText(label)}</tspan></textPath></text>`,
     );
@@ -1644,7 +1649,7 @@ export function renderBattlemap(
     labelObstructions.push({ x: at.x - w / 2, y: at.y - 8, w, h: 10 });
     layers.roomLabels.push(
       text(label, {
-        x: at.x, y: at.y, "font-size": 10, fill: INK,
+        x: at.x, y: at.y, "font-size": 10, fill: ink,
         "font-weight": model.labelsMode === "keyed" ? "bold" : undefined,
         opacity: 0.8, "text-anchor": "middle", "font-family": "sans-serif",
       }),
@@ -1714,7 +1719,7 @@ export function renderBattlemap(
     // own vocabulary word, so derived words and `word.state` both answer.
     const structChain = model.chainOf(e.typeWord);
     const wallCtx = open ? { state: "open" } : {};
-    const wallStroke = model.theme.prop(structChain, "stroke", wallCtx) ?? INK;
+    const wallStroke = model.theme.prop(structChain, "stroke", wallCtx) ?? ink;
     const wallWidth = Number(model.theme.prop(structChain, "width", wallCtx) ?? 3) || 3;
     // Each replaced barrier draws its own merged runs, themed by its own word.
     for (const word of new Set(replacedEdges.values())) {
@@ -1723,7 +1728,7 @@ export function renderBattlemap(
         return replacedEdges.get(segKey(edgeSegment(address, pe.dir))) === word;
       });
       const chain = model.chainOf(word);
-      const stroke = model.theme.prop(chain, "stroke", {}) ?? INK;
+      const stroke = model.theme.prop(chain, "stroke", {}) ?? ink;
       const width = Number(model.theme.prop(chain, "width", {}) ?? 3) || 3;
       const dash = model.theme.prop(chain, "dash", {})?.replace(",", " ");
       for (const run of mergeEdgeRuns(mine)) {
@@ -1851,7 +1856,7 @@ export function renderBattlemap(
         if (emitOverride(e, lbl, at, layers.roomLabels)) return;
         layers.roomLabels.push(
           text(lbl, {
-            x: at.x, y: at.y, "font-size": 10, fill: INK,
+            x: at.x, y: at.y, "font-size": 10, fill: ink,
             "font-weight": model.labelsMode === "keyed" ? "bold" : undefined,
             opacity: 0.8, "text-anchor": "middle", "font-family": "sans-serif",
           }),
@@ -2028,7 +2033,7 @@ export function renderBattlemap(
     // A caption takes the word's own `fill` (spec 08 §3), with the `ink`
     // surface as the default. `note : fill=` reached nothing before (#150),
     // and a caption you cannot colour disappears into the paper on a dark map.
-    const textFill = model.theme.prop(model.chainOf(e.typeWord), "fill") ?? model.theme.surface("ink", "fill", INK);
+    const textFill = model.theme.prop(model.chainOf(e.typeWord), "fill") ?? ink;
     const range = e.placements.find((p): p is AddressRange => p.kind === "range");
     const address = e.placements.find((p): p is Address => p.kind === "address");
     let at: XY | null = null;
@@ -2086,6 +2091,9 @@ export function renderBattlemap(
     // A zone's own theme entry wins (#105); the built-in role colours (gm red,
     // ledge tan, staging green) remain the fallback when nothing is declared.
     const themed = model.theme.prop(model.chainOf(e.typeWord), "fill");
+    // The tint only. The outline says where the zone IS, so a theme that wants
+    // no wash still gets a zone (#457).
+    const tint = model.theme.prop(model.chainOf(e.typeWord), "opacity");
     const stroke = themed ?? (gmZone ? "#b5504a" : elevation ? "#6b5d4a" : "#4a9a6a");
     into.push(
       el("g", { id: anchor, class: elevation ? "ledge" : undefined },
@@ -2093,7 +2101,7 @@ export function renderBattlemap(
         el("rect", {
           x: r.x, y: r.y, width: r.w, height: r.h,
           fill: themed ?? (gmZone ? "#b5504a" : elevation ? "#efe6d2" : "#4a9a6a"),
-          opacity: elevation ? 0.7 : 0.12,
+          opacity: tint ?? (elevation ? 0.7 : 0.12),
         }),
         el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, fill: "none", stroke, ...inkStroke(elevation ? 3.5 : 1.5), "stroke-dasharray": elevation ? undefined : "6 4" }),
       ),
@@ -2128,7 +2136,7 @@ export function renderBattlemap(
         parts.push(
           el("line", {
             x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y,
-            stroke: themedStroke ?? (isFence ? "#8a7a5c" : INK),
+            stroke: themedStroke ?? (isFence ? "#8a7a5c" : ink),
             ...inkStroke(Number(themedWidth ?? (isFence ? 2 : 3)) || (isFence ? 2 : 3)),
             "stroke-dasharray": ruined && !isFence ? "5 6" : (themedDash ?? (isFence ? "3 3" : undefined)),
             opacity: ruined ? 0.7 : 1,
@@ -2144,7 +2152,7 @@ export function renderBattlemap(
           parts.push(themedGlyphPath(glyph, chain, c));
         } else {
           const fill = model.theme.prop(chain, "fill") ?? "#5a5244";
-          parts.push(el("rect", { x: c.x - 6, y: c.y - 6, width: 12, height: 12, fill, stroke: INK, ...inkStroke(1)}));
+          parts.push(el("rect", { x: c.x - 6, y: c.y - 6, width: 12, height: 12, fill, stroke: ink, ...inkStroke(1)}));
         }
       }
     }
@@ -2154,7 +2162,7 @@ export function renderBattlemap(
       if (first) {
         const at = first.kind === "edge" ? edgeSegment(first.at, first.dir).a : cellCenter(first);
         const lbl = labelTextFor(model, e) ?? e.name;
-        layers.labels.push(text(lbl, { x: at.x, y: at.y - 6, "font-size": 8, fill: INK, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
+        layers.labels.push(text(lbl, { x: at.x, y: at.y - 6, "font-size": 8, fill: ink, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
       }
     }
   }
@@ -2167,7 +2175,7 @@ export function renderBattlemap(
    */
   function themedGlyphPath(d: string, chain: string[], c: XY): string {
     const fill = model.theme.prop(chain, "fill");
-    const stroke = model.theme.prop(chain, "stroke") ?? model.theme.surface("ink", "fill", INK);
+    const stroke = model.theme.prop(chain, "stroke") ?? ink;
     const width = Number(model.theme.prop(chain, "width") ?? 1.6) || 1.6;
     const opacity = model.theme.prop(chain, "opacity");
     return (
@@ -2201,7 +2209,7 @@ export function renderBattlemap(
       parts.push(
         el("rect", {
           x: c.x - CELL * 0.45 * scale, y: c.y - CELL * 0.28 * scale, width: CELL * 0.9 * scale, height: CELL * 0.56 * scale,
-          fill: "#a8763e", stroke: INK, ...inkStroke(1.5),
+          fill: "#a8763e", stroke: ink, ...inkStroke(1.5),
           "stroke-dasharray": e.flags.includes("overturned") ? "4 3" : undefined,
           transform: rot ? `rotate(${rot} ${fmt(c.x)} ${fmt(c.y)})` : undefined,
         }),
@@ -2216,12 +2224,12 @@ export function renderBattlemap(
       const stair: string[] = [];
       for (const [i, w] of [4, 7, 10].entries()) {
         const y = c.y + (i - 1) * 6 * scale;
-        stair.push(el("line", { x1: c.x - w * scale, y1: y, x2: c.x + w * scale, y2: y, stroke: INK, ...inkStroke(2.2)}));
+        stair.push(el("line", { x1: c.x - w * scale, y1: y, x2: c.x + w * scale, y2: y, stroke: ink, ...inkStroke(2.2)}));
       }
       stair.push(
         el("path", {
           d: `M${fmt(c.x - 3 * scale)} ${fmt(c.y - 9 * scale)} L${fmt(c.x)} ${fmt(c.y - 13 * scale)} L${fmt(c.x + 3 * scale)} ${fmt(c.y - 9 * scale)}`,
-          fill: "none", stroke: INK, ...inkStroke(1.8), "stroke-linecap": "round", "stroke-linejoin": "round",
+          fill: "none", stroke: ink, ...inkStroke(1.8), "stroke-linecap": "round", "stroke-linejoin": "round",
         }),
       );
       parts.push(rot === 0 ? stair.join("") : el("g", { transform: `rotate(${rot} ${fmt(c.x)} ${fmt(c.y)})` }, ...stair));
@@ -2248,7 +2256,7 @@ export function renderBattlemap(
           titleEl,
           el("circle", {
             cx: center.x, cy: center.y, r: radius, fill, opacity: 0.9,
-            stroke: e.flags.includes("hidden") ? "#fff" : "#3d3629",
+            stroke: e.flags.includes("hidden") ? "#fff" : ink,
             ...inkStroke(1.5),
             "stroke-dasharray": e.flags.includes("hidden") ? "3 3" : undefined,
           }),
@@ -2256,7 +2264,7 @@ export function renderBattlemap(
       );
       if (!e.flags.includes("nolabel") && labelsOn(model)) {
         if (!emitOverride(e, label, center, labels))
-        labels.push(text(label, { x: center.x, y: center.y + radius + 10, "font-size": 9, fill: INK, "text-anchor": "middle", "font-family": "sans-serif" }));
+        labels.push(text(label, { x: center.x, y: center.y + radius + 10, "font-size": 9, fill: ink, "text-anchor": "middle", "font-family": "sans-serif" }));
       }
     });
   }
@@ -2333,11 +2341,10 @@ export function renderBattlemap(
         ? (model.theme.prop(chainR, "fill") ?? wordTint(chainR[chainR.length - 1] ?? ""))
         : "#8f8474";
       footprintParts.push(
-        el("rect", { x: r.x + 3, y: r.y + 3, width: r.w - 6, height: r.h - 6, fill: slabFill, stroke: INK, ...inkStroke(1.2), rx: 2 }),
+        el("rect", { x: r.x + 3, y: r.y + 3, width: r.w - 6, height: r.h - 6, fill: slabFill, stroke: ink, ...inkStroke(1.2), rx: 2 }),
       );
       const themed = themed0;
       if (themed) {
-        const ink = model.theme.surface("ink", "fill", INK);
         const scale = (Math.min(r.w, r.h) / 24) * 0.7;
         footprintParts.push(
           `<path d="${themed}" transform="translate(${fmt(center.x)} ${fmt(center.y)}) scale(${fmt(scale)})" fill="none" stroke="${ink}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`,
@@ -2359,7 +2366,7 @@ export function renderBattlemap(
       if (e.name && !e.flags.includes("nolabel") && labelsOn(model)) {
         const lbl = labelTextFor(model, e) ?? e.name;
         if (!emitOverride(e, lbl, center, labels))
-        labels.push(text(lbl, { x: center.x, y: r.y + r.h + 10, "font-size": 8, fill: INK, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
+        labels.push(text(lbl, { x: center.x, y: r.y + r.h + 10, "font-size": 8, fill: ink, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
       }
       return;
     }
@@ -2392,7 +2399,7 @@ export function renderBattlemap(
       // Glyphless words tint deterministically (#71): theme fill wins, else
       // the word-hash — table and barrel stop being the same grey square.
       const fill = model.theme.prop(chain, "fill") ?? wordTint(chain[chain.length - 1] ?? "");
-      parts.push(el("rect", { x: c.x - 6, y: c.y - 6, width: 12, height: 12, fill, stroke: INK, ...inkStroke(1)}));
+      parts.push(el("rect", { x: c.x - 6, y: c.y - 6, width: 12, height: 12, fill, stroke: ink, ...inkStroke(1)}));
     }
     // Label conduct (spec 06 §7): at battlemap scale, fallback word-labels are
     // tooltips — visible text is reserved for display names, tokens, and zones.
@@ -2410,7 +2417,7 @@ export function renderBattlemap(
     if (e.name && !e.flags.includes("nolabel") && labelsOn(model)) {
       const lbl = labelTextFor(model, e) ?? e.name;
       if (!emitOverride(e, lbl, c, labels))
-      labels.push(text(lbl, { x: c.x, y: c.y + 20, "font-size": 8, fill: INK, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
+      labels.push(text(lbl, { x: c.x, y: c.y + 20, "font-size": 8, fill: ink, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
     }
   }
 }

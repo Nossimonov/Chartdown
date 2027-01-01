@@ -35,6 +35,10 @@ function kindFor(model: Model, e: EntityNode): SampleKind | null {
 }
 
 export function buildLegend(model: Model, width: number): { svg: string; height: number } {
+  // Ink is a theme surface (spec 08 §2), asked for once and used by everything
+  // drawn below. Reaching for the constant is how most of the sheet came to
+  // ignore it (#286, #457).
+  const ink = model.theme.surface("ink", "fill", INK);
   const rows: Row[] = [];
   const seen = new Set<string>();
   const add = (word: string | null, kind: SampleKind | null): void => {
@@ -76,8 +80,8 @@ export function buildLegend(model: Model, width: number): { svg: string; height:
     const col = Math.floor(i / keyPerCol);
     const x = PAD + col * colWidth;
     const y = PAD + (i % keyPerCol) * ROW_H + ROW_H / 2;
-    parts.push(text(`${row.n}.`, { x: x + 12, y: y + 3.5, "font-size": 9, "font-weight": "bold", fill: INK, "text-anchor": "end", "font-family": "sans-serif" }));
-    parts.push(text(row.name, { x: x + 18, y: y + 3.5, "font-size": 9, fill: INK, "font-family": "sans-serif" }));
+    parts.push(text(`${row.n}.`, { x: x + 12, y: y + 3.5, "font-size": 9, "font-weight": "bold", fill: ink, "text-anchor": "end", "font-family": "sans-serif" }));
+    parts.push(text(row.name, { x: x + 18, y: y + 3.5, "font-size": 9, fill: ink, "font-family": "sans-serif" }));
   });
 
   rows.forEach((row, i) => {
@@ -99,7 +103,7 @@ export function buildLegend(model: Model, width: number): { svg: string; height:
         parts.push(
           el("line", {
             x1: x, y1: y, x2: x + 14, y2: y,
-            stroke: fence ? "#8a7a5c" : INK, ...inkStroke(fence ? 2 : 3),
+            stroke: fence ? "#8a7a5c" : ink, ...inkStroke(fence ? 2 : 3),
             "stroke-dasharray": fence ? "3 3" : undefined, "stroke-linecap": "square",
           }),
         );
@@ -107,14 +111,14 @@ export function buildLegend(model: Model, width: number): { svg: string; height:
       }
       case "tier": {
         const tier = tierFor(chain);
-        parts.push(el("circle", { cx: x + 7, cy: y, r: Math.min(5, tier.r), fill: "#3d3629" }));
+        parts.push(el("circle", { cx: x + 7, cy: y, r: Math.min(5, tier.r), fill: ink }));
         break;
       }
       case "glyph": {
         const themed = model.theme.glyphFor(chain, x, y);
         if (themed) {
           parts.push(
-            `<path d="${themed}" transform="translate(${fmt(x + 7)} ${fmt(y)}) scale(0.5)" fill="none" stroke="${INK}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`,
+            `<path d="${themed}" transform="translate(${fmt(x + 7)} ${fmt(y)}) scale(0.5)" fill="none" stroke="${ink}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`,
           );
         } else if (["campfire", "torch", "brazier", "lantern"].some((w) => chain.includes(w))) {
           // Miniature of the battlemap fallback (kept visually in sync by the legend tests)
@@ -122,18 +126,18 @@ export function buildLegend(model: Model, width: number): { svg: string; height:
         } else if (chain.includes("stairs") || chain.includes("ramp")) {
           for (const [i, w] of [5, 3.5, 2].entries()) {
             const ty = y + (i - 1) * 3;
-            parts.push(el("line", { x1: x + 7 - w, y1: ty, x2: x + 7 + w, y2: ty, stroke: INK, ...inkStroke(1.4)}));
+            parts.push(el("line", { x1: x + 7 - w, y1: ty, x2: x + 7 + w, y2: ty, stroke: ink, ...inkStroke(1.4)}));
           }
         } else {
           // Same deterministic tint the map square gets (#71) — the legend
           // row and the piece it names can be matched by color alone.
           const fill = model.theme.prop(chain, "fill") ?? wordTint(chain[chain.length - 1] ?? "");
-          parts.push(el("rect", { x: x + 2, y: y - 5, width: 10, height: 10, fill, stroke: INK, ...inkStroke(1)}));
+          parts.push(el("rect", { x: x + 2, y: y - 5, width: 10, height: 10, fill, stroke: ink, ...inkStroke(1)}));
         }
         break;
       }
     }
-    parts.push(text(row.word, { x: x + 20, y: y + 3.5, "font-size": 9, fill: INK, "font-family": "sans-serif" }));
+    parts.push(text(row.word, { x: x + 20, y: y + 3.5, "font-size": 9, fill: ink, "font-family": "sans-serif" }));
   });
 
   return { svg: parts.join(""), height: PAD * 2 + keyBandH + (rows.length > 0 ? perCol * ROW_H : 0) };

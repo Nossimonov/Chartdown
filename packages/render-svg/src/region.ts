@@ -1622,7 +1622,7 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
         const d = `M${fmt(lp[0]!.x)} ${fmt(lp[0]!.y)}` + lp.slice(1).map((pt) => `L${fmt(pt.x)} ${fmt(pt.y)}`).join("");
         labelBuckets[0]!.push(
           `<defs><path id="${pid}" d="${d}"/></defs>` +
-            `<text font-size="11" fill="${theme.prop(chain, "fill") ?? theme.surface("ink", "fill", INK)}" opacity="0.85" text-anchor="middle" font-family="sans-serif">` +
+            `<text font-size="11" fill="${theme.prop(chain, "fill") ?? ink}" opacity="0.85" text-anchor="middle" font-family="sans-serif">` +
             `<textPath href="#${pid}" startOffset="50%"><tspan dy="-4">${esc(label)}</tspan></textPath></text>`,
         );
         continue;
@@ -1638,7 +1638,7 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
         labelBuckets[0]!.push(
           text(label, {
             x: at.x, y: at.y, "font-size": size, "letter-spacing": spacing,
-            fill: INK, opacity: 0.85, "text-anchor": "middle", "font-family": "sans-serif",
+            fill: theme.prop(chain, "fill") ?? ink, opacity: 0.85, "text-anchor": "middle", "font-family": "sans-serif",
           }),
         );
       } else if (label) {
@@ -1688,7 +1688,7 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
           labelBuckets[4]!.push(
             text(labelText, {
               x: spot.x, y: spot.y, "font-size": spot.size, "letter-spacing": 6,
-              fill: isWater ? "#5a7a96" : INK, opacity: 0.55, "text-anchor": "middle", "font-family": "sans-serif",
+              fill: isWater ? "#5a7a96" : ink, opacity: 0.55, "text-anchor": "middle", "font-family": "sans-serif",
             }),
           );
         });
