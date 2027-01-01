@@ -1454,7 +1454,7 @@ export function parse(source: string, options: ParseOptions = {}): ParseResult {
       diags.push(error(raw.line, "malformed [labels] subject"));
       return;
     }
-    table.resolve(ref, raw.line, diags); // MUST resolve — typos are errors, not stray labels.
+    const resolved = table.resolve(ref, raw.line, diags); // MUST resolve — typos are errors, not stray labels.
 
     const hint = parseLabelHint(split.predicate, raw.line, table, diags);
     if (!hint) return;
@@ -1466,7 +1466,7 @@ export function parse(source: string, options: ParseOptions = {}): ParseResult {
       : hint.kind === "sprawl" ? [hint.range]
       : [];
     if (checkGridlessAddress(hintTarget, document.mapType, raw.line, diags)) return;
-    const node: LabelOverrideNode = { kind: "label-override", target: ref, hint, line: raw.line };
+    const node: LabelOverrideNode = { kind: "label-override", target: ref, targetLine: resolved?.line ?? null, hint, line: raw.line };
     into.entries.push(node);
   }
 

@@ -12,7 +12,7 @@ import type { EntityNode, Pair, Placement, Point, Ref } from "@chartdown/core";
 import { slugify } from "@chartdown/core";
 import { SideLabelPlacer } from "./labels";
 import { ASPECT, deformCurve, type Morph, type PlacedFeature } from "./morphology";
-import { anchorAttr, entityAnchor, gmTitleFor, labelsOn, labelTextFor, pairOf, type Model } from "./model";
+import { anchorAttr, entityAnchor, gmTitleFor, labelsOn, labelTextFor, overrideTarget, pairOf, type Model } from "./model";
 import { hasTierGlyph, INK, tierFor, wordTint } from "./theme";
 import {
   catmullRom, COMPASS_VECTORS, el, esc, fmt, hashSeed, hashString, inkStroke, measureToNumber,
@@ -1320,7 +1320,7 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
   const groundWord = model.header.get("ground")?.trim();
   const groundFill = groundWord ? theme.terrainFill(groundWord.split(/\s+/)) : null;
   if (groundFill) body.push(el("rect", { x: 0, y: 0, width: w, height: h, fill: groundFill }));
-  const { items, resolved, byName, chainByKey, mapUnit, toXY, lookup, assembleWaterBoundary } =
+  const { items, resolved, chainByKey, mapUnit, toXY, lookup, assembleWaterBoundary } =
     resolveRegionGeometry(model, size, diagnostics);
 
   // Two watercourses that cross without meeting are nonsense on the ground:
@@ -1400,10 +1400,8 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
     }
   }
 
-  const overridden = (e: EntityNode): boolean =>
-    model.labelOverrides.some((o) =>
-      o.target.form === "name" ? o.target.value === e.name : e.ids.includes(o.target.value),
-    );
+  const overriddenEntities = new Set(model.labelOverrides.map((o) => overrideTarget(model, o)));
+  const overridden = (e: EntityNode): boolean => overriddenEntities.has(e);
 
   // Every line is an obstacle: ridges fat, rivers and roads thin — a label
   // above a river must not land ON the road that runs beside it (the
@@ -2715,8 +2713,12 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
 
   // Label overrides (spec 07 §2)
   for (const o of model.labelOverrides) {
-    const key = o.target.form === "id" ? o.target.value : (byName.get(o.target.value) ?? slugify(o.target.value));
-    const name = o.target.form === "name" ? o.target.value : key;
+    const target = overrideTarget(model, o);
+    if (target?.kind !== "entity") continue;
+    const key = keyOf(target);
+    // The entity's NAME, however the author referred to it (#455). This printed
+    // the reference, so `highkeep : north` labelled "High Keep" as "highkeep".
+    const name = target.name ?? key;
     if (o.hint.kind === "sprawl" && o.hint.range.kind === "point-range") {
       const a = toXY(o.hint.range.from);
       const b = toXY(o.hint.range.to);

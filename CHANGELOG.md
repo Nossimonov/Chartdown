@@ -4,6 +4,10 @@ All notable changes to the Chartdown language and its reference implementation. 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `[labels]` override moves the label for every reference the parser accepts** ([#455](https://github.com/Nossimonov/Chartdown/issues/455)). Each renderer looked the target up again by explicit id or exact name, so a display-name slug ([#369](https://github.com/Nossimonov/Chartdown/issues/369)) checked clean and was then ignored, and a region map drew both the name and the raw slug. The parser now records what it resolved (`targetLine`, an addition to the AST) and all three renderers read that. Features standing in several cells and freestanding walls, which lost the override by other routes, honour it too, and a hexcrawl route or region is no longer named twice. On a region map an override by id now prints the entity's name instead of the id. **A hidden entity's override is withheld from player renders**: a region map printed the hidden name on the players' sheet.
+
 ## [0.9.0] — 2026-10-10
 
 ### Added

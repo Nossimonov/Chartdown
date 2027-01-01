@@ -6,7 +6,7 @@
 
 import type { Address, AddressRange, Diagnostic, EntityNode, LabelHint, Placement } from "@chartdown/core";
 import { CELL, cellCenter, cellKey, cellOrigin, edgeSegment, halfPlaneContext, MARGIN, measureInCells, measureToCells, mergeEdgeRuns, perimeterEdges, rangeRect, scaleOf, segKey, structureCells, surfaceCells, type Cell } from "./grid";
-import { anchorAttr, declaresOver, emitterOf, gmTitleFor, isCrossingShape, labelsOn, labelTextFor, overOf, pairOf, type Model } from "./model";
+import { anchorAttr, declaresOver, emitterOf, gmTitleFor, isCrossingShape, labelsOn, labelTextFor, overOf, overrideTarget, pairOf, type Model } from "./model";
 import { GRID_LINE, hasBattlemapGlyph, INK, PAPER, wordTint } from "./theme";
 import { colLetters, colToNumber, el, esc as escapeText, fmt, inkStroke, levelSpan, measureToNumber, nearestOnPolyline, pip, pointsAttr, type Segment, shade, svgTitle, text, visibilityPolygon, type XY } from "./util";
 import { coherenceLints, laysSurface } from "./lints";
@@ -225,9 +225,8 @@ export function renderBattlemap(
    */
   const overrideHints = new Map<EntityNode, LabelHint>();
   for (const o of model.labelOverrides) {
-    const target = model.entities.find((e) =>
-      o.target.form === "id" ? e.ids.includes(o.target.value) : e.name === o.target.value);
-    if (target) overrideHints.set(target, o.hint);
+    const target = overrideTarget(model, o);
+    if (target?.kind === "entity") overrideHints.set(target, o.hint);
   }
 
   // Sight-blocking segments for light (spec 06: solid walls and closed doors
@@ -2154,6 +2153,7 @@ export function renderBattlemap(
       if (first) {
         const at = first.kind === "edge" ? edgeSegment(first.at, first.dir).a : cellCenter(first);
         const lbl = labelTextFor(model, e) ?? e.name;
+        if (!emitOverride(e, lbl, at, layers.labels))
         layers.labels.push(text(lbl, { x: at.x, y: at.y - 6, "font-size": 8, fill: INK, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
       }
     }
@@ -2280,6 +2280,10 @@ export function renderBattlemap(
     if (addresses.length > 1) {
       addresses.forEach((a, idx) => {
         const one: EntityNode = { ...e, placements: [a], name: idx === 0 ? e.name : null };
+        // The copy that carries the name carries the author's hint for it too:
+        // hints are keyed by entity, and a copy is not the entity (#455).
+        const hint = overrideHints.get(e);
+        if (idx === 0 && hint) overrideHints.set(one, hint);
         renderFeature(one, into, labels, idx === 0 ? titleEl : "", idx === 0 ? anchor : undefined);
       });
       return;

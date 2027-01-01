@@ -7,7 +7,7 @@
 import type { Address, AddressRange, Diagnostic, EntityNode, HexLineNode } from "@chartdown/core";
 import { slugify } from "@chartdown/core";
 import { LabelPlacer } from "./labels";
-import { gmTitleFor, labelsOn, labelTextFor, pairOf, type Model } from "./model";
+import { gmTitleFor, labelsOn, labelTextFor, overrideTarget, pairOf, type Model } from "./model";
 import { FOG, GRID_LINE, INK, tierOf } from "./theme";
 import { colToNumber, el, fmt, pointsAttr, svgTitle, text, type XY , inkStroke} from "./util";
 
@@ -35,6 +35,8 @@ interface HexCell {
   name: string | null;
   flags: string[];
   gm: string | undefined;
+  /** The declaration this hex came from, which is what a `[labels]` override names. */
+  source: object;
 }
 
 const keyOf = (col: number, row: number): string => `${col}:${row}`;
@@ -92,7 +94,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
   };
   // Names an author has placed by hand (#252); their default position is
   // skipped, or the label renders twice.
-  const overridden = new Set(model.labelOverrides.filter((o) => o.target.form === "name").map((o) => o.target.value));
+  const overridden = new Set<object | undefined>(model.labelOverrides.map((o) => overrideTarget(model, o)));
 
   for (const line of model.hexLines) {
     for (const addr of line.addresses) {
@@ -103,6 +105,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
           name: line.name,
           flags: line.flags,
           gm: pairOf(line.pairs, "gm"),
+          source: line,
         });
       }
     }
@@ -113,7 +116,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
     for (const p of e.placements) {
       if (p.kind === "address" || p.kind === "range") {
         for (const { col, row } of expand(p)) {
-          cells.set(keyOf(col, row), { terrain: e.typeWord, contents: [], name: e.name, flags: e.flags, gm: pairOf(e.pairs, "gm") });
+          cells.set(keyOf(col, row), { terrain: e.typeWord, contents: [], name: e.name, flags: e.flags, gm: pairOf(e.pairs, "gm"), source: e });
         }
       }
     }
@@ -151,7 +154,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
             placer.block(at.x - 5, at.y - 5, 10, 10);
             contentLayer.push(glyph(word, at));
           });
-          if (cell.name && labelsOn(model) && !overridden.has(cell.name)) {
+          if (cell.name && labelsOn(model) && !overridden.has(cell.source)) {
             const lbl = labelTextFor(model, cell) ?? cell.name;
             const anchorId = `cd-${model.doc.docId}-${slugify(cell.name)}`;
             const y = placer.place(c.x, c.y + R * 0.62, lbl, 7.5, "middle");
@@ -205,7 +208,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
           el("polyline", { points: pointsAttr(pts), fill: "none", stroke: stroke.stroke, ...inkStroke(chain.includes("river") ? 4 : 3), "stroke-dasharray": stroke.dash ?? (chain.includes("road") ? "8 4" : undefined), "stroke-linejoin": "round", "stroke-linecap": "round", opacity: 0.85 }),
         ),
       );
-      if (e.name && labelsOn(model)) {
+      if (e.name && labelsOn(model) && !overridden.has(e)) {
         // Mid-course labeling names the whole line, not an endpoint — measured
         // by arc length of the RENDERED course (after coast clipping), not by
         // point index, which lands near the terminus on clipped rivers. When
@@ -243,7 +246,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
         });
       }
       regionLayer.push(el("g", { id: e.name ? `cd-${model.doc.docId}-${slugify(e.name)}` : undefined }, ...edges));
-      if (e.name && set.size > 0 && labelsOn(model)) {
+      if (e.name && set.size > 0 && labelsOn(model) && !overridden.has(e)) {
         // Label sits above the region's topmost hexes, clear of their contents.
         let sx = 0;
         let minY = Infinity;
@@ -305,15 +308,13 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
     // entities — `C3 forest ruin "Old Tower"` is a hex line. Searching
     // entities alone found nothing and dropped the override silently, which
     // is the very failure this is fixing, one level down.
-    const entity = model.entities.find((e) =>
-      o.target.form === "id" ? e.ids.includes(o.target.value) : e.name === o.target.value);
-    const hexLine = entity ? null : model.hexLines.find((h) => h.name === o.target.value);
-    if (!entity && !hexLine) continue; // an unresolved reference is the parser's error
-    const label = entity ? (entity.name ?? entity.ids[0]) : hexLine!.name;
+    const target = overrideTarget(model, o);
+    if (!target) continue; // unresolved (the parser's error), or withheld from this mode
+    const label = target.kind === "entity" ? (target.name ?? target.ids[0]) : target.name;
     if (!label) continue;
-    const own = entity
-      ? entity.placements.find((p): p is Address => p.kind === "address")
-      : hexLine!.addresses.find((a): a is Address => a.kind === "address");
+    const own = target.kind === "entity"
+      ? target.placements.find((p): p is Address => p.kind === "address")
+      : target.addresses.find((a): a is Address => a.kind === "address");
     const base = own ? hexAt(own) : null;
     const hint = o.hint;
     let at: XY | null = null;
