@@ -2092,8 +2092,10 @@ export function renderBattlemap(
     // ledge tan, staging green) remain the fallback when nothing is declared.
     const themed = model.theme.prop(model.chainOf(e.typeWord), "fill");
     // The tint only. The outline says where the zone IS, so a theme that wants
-    // no wash still gets a zone (#457).
-    const tint = model.theme.prop(model.chainOf(e.typeWord), "opacity");
+    // no wash still gets a zone (#457). Zone WORDS only: a feature can be drawn
+    // as a zone (a [gm] trigger, a raised area), and its `opacity` is its
+    // glyph's, where 1 is ordinary and would paint this solid.
+    const tint = e.archetype === "zone" ? model.theme.prop(model.chainOf(e.typeWord), "opacity") : undefined;
     const stroke = themed ?? (gmZone ? "#b5504a" : elevation ? "#6b5d4a" : "#4a9a6a");
     into.push(
       el("g", { id: anchor, class: elevation ? "ledge" : undefined },

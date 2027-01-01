@@ -93,4 +93,9 @@ describe("a zone's tint reads `opacity`", () => {
     const { diagnostics } = renderSource("map: battlemap\ngrid: square 8x8\n[features]\nstart z : B2..D4\n", { theme: "kind: theme\n[theme]\nstart : opacity=0.4\n" });
     expect(diagnostics).toEqual([]);
   });
+
+  it("does not apply a feature's glyph opacity to a trigger drawn as a zone", () => {
+    const { svg } = renderSource("map: battlemap\ngrid: square 8x8\n[vocab]\ntrap : feature\n[gm]\ntrap t : B2..D4\n", { mode: "gm", theme: "kind: theme\n[theme]\ntrap : opacity=1\n" });
+    expect(/<rect x="56" y="56"[^>]*>/.exec(svg)![0]).toContain('opacity="0.12"');
+  });
 });
