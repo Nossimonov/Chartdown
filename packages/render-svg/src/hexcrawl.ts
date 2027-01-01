@@ -57,6 +57,10 @@ const HEX_COMPASS: Record<string, XY> = {
 };
 
 export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagnostic[] = []): void {
+  // Ink is a theme surface (spec 08 §2), asked for once and used by everything
+  // drawn below. Reaching for the constant is how most of the sheet came to
+  // ignore it (#286, #457).
+  const ink = model.theme.surface("ink", "fill", INK);
   const grid = model.doc.grid;
   const parity = grid?.parity ?? "odd-row";
   const cols = grid?.cols ?? 8;
@@ -149,7 +153,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
           cell.contents.forEach((word, idx) => {
             const at = { x: c.x, y: c.y - 3 + idx * 9 };
             placer.block(at.x - 5, at.y - 5, 10, 10);
-            contentLayer.push(glyph(word, at));
+            contentLayer.push(glyph(word, at, ink));
           });
           if (cell.name && labelsOn(model) && !overridden.has(cell.name)) {
             const lbl = labelTextFor(model, cell) ?? cell.name;
@@ -157,7 +161,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
             const y = placer.place(c.x, c.y + R * 0.62, lbl, 7.5, "middle");
             labelLayer.push(
               el("g", { id: anchorId },
-                text(lbl, { x: c.x, y, "font-size": 7.5, fill: INK, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }),
+                text(lbl, { x: c.x, y, "font-size": 7.5, fill: ink, "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }),
               ),
             );
           }
@@ -216,7 +220,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
         });
         const lbl = labelTextFor(model, e) ?? e.name;
         const at = placer.placeAlong(candidates, lbl, 8, "middle");
-        labelLayer.push(text(lbl, { x: at.x, y: at.y, "font-size": 8, fill: INK, opacity: 0.8, "font-style": "italic", "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
+        labelLayer.push(text(lbl, { x: at.x, y: at.y, "font-size": 8, fill: ink, opacity: 0.8, "font-style": "italic", "font-weight": model.labelsMode === "keyed" ? "bold" : undefined, "text-anchor": "middle", "font-family": "sans-serif" }));
       }
       continue;
     }
@@ -295,7 +299,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
       continue;
     }
     labelLayer.push(text(caption, {
-      x: at.x, y: at.y, "font-size": 9, fill: INK, opacity: 0.85,
+      x: at.x, y: at.y, "font-size": 9, fill: ink, opacity: 0.85,
       "text-anchor": "middle", "font-family": "sans-serif",
     }));
   }
@@ -335,7 +339,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
       continue;
     }
     labelLayer.push(text(label, {
-      x: at.x, y: at.y + 3, "font-size": 9, fill: INK,
+      x: at.x, y: at.y + 3, "font-size": 9, fill: ink,
       "font-weight": model.labelsMode === "keyed" ? "bold" : undefined,
       "text-anchor": "middle", "font-family": "sans-serif",
     }));
@@ -360,21 +364,21 @@ function arcPoint(pts: XY[], t: number): XY {
   return pts[pts.length - 1]!;
 }
 
-function glyph(word: string, at: XY): string {
+function glyph(word: string, at: XY, ink: string): string {
   const tier = tierOf(word);
   switch (word) {
     case "dungeon":
-      return el("rect", { x: at.x - 4, y: at.y - 4, width: 8, height: 8, fill: INK });
+      return el("rect", { x: at.x - 4, y: at.y - 4, width: 8, height: 8, fill: ink });
     case "ruin":
-      return el("rect", { x: at.x - 4, y: at.y - 4, width: 8, height: 8, fill: "none", stroke: INK, ...inkStroke(1.2), "stroke-dasharray": "2 2" });
+      return el("rect", { x: at.x - 4, y: at.y - 4, width: 8, height: 8, fill: "none", stroke: ink, ...inkStroke(1.2), "stroke-dasharray": "2 2" });
     case "keep":
     case "castle":
     case "tower":
-      return el("polygon", { points: `${fmt(at.x - 4)},${fmt(at.y + 4)} ${fmt(at.x + 4)},${fmt(at.y + 4)} ${fmt(at.x)},${fmt(at.y - 5)}`, fill: INK });
+      return el("polygon", { points: `${fmt(at.x - 4)},${fmt(at.y + 4)} ${fmt(at.x + 4)},${fmt(at.y + 4)} ${fmt(at.x)},${fmt(at.y - 5)}`, fill: ink });
     case "lair":
-      return el("polygon", { points: `${fmt(at.x - 4)},${fmt(at.y + 4)} ${fmt(at.x + 4)},${fmt(at.y + 4)} ${fmt(at.x)},${fmt(at.y - 5)}`, fill: "none", stroke: INK, ...inkStroke(1.2)});
+      return el("polygon", { points: `${fmt(at.x - 4)},${fmt(at.y + 4)} ${fmt(at.x + 4)},${fmt(at.y + 4)} ${fmt(at.x)},${fmt(at.y - 5)}`, fill: "none", stroke: ink, ...inkStroke(1.2)});
     default:
-      return el("circle", { cx: at.x, cy: at.y, r: tier.r, fill: INK, stroke: "#fff", ...inkStroke(0.8)});
+      return el("circle", { cx: at.x, cy: at.y, r: tier.r, fill: ink, stroke: "#fff", ...inkStroke(0.8)});
   }
 }
 
