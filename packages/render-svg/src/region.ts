@@ -8,7 +8,7 @@
  * sit on a marker declared later in the document.
  */
 
-import type { EntityNode, Pair, Placement, Point, Ref } from "@chartdown/core";
+import type { EntityNode, LabelHint, Pair, Placement, Point, Ref } from "@chartdown/core";
 import { slugify } from "@chartdown/core";
 import { SideLabelPlacer } from "./labels";
 import { ASPECT, deformCurve, type Morph, type PlacedFeature } from "./morphology";
@@ -1400,7 +1400,25 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
     }
   }
 
-  const overriddenEntities = new Set(model.labelOverrides.map((o) => overrideTarget(model, o)));
+  // Only where the hint can be SITED: the default gives way to the author's
+  // position, never to nothing (spec 07 §5, #455). The rest are reported.
+  const canSite = (hint: LabelHint, target: EntityNode): boolean =>
+    hint.kind === "at" ? hint.target.kind === "point"
+    : hint.kind === "sprawl" ? hint.range.kind === "point-range"
+    : hint.kind === "side" && resolved.get(keyOf(target))?.point !== undefined;
+  const overriddenEntities = new Set<EntityNode>();
+  for (const o of model.labelOverrides) {
+    const target = overrideTarget(model, o);
+    if (target?.kind !== "entity") continue;
+    if (canSite(o.hint, target)) overriddenEntities.add(target);
+    else {
+      diagnostics.push({
+        severity: "warning",
+        line: o.line,
+        message: `this hint does not place a label for '${target.name ?? keyOf(target)}' on a region map, so its name keeps its default position — pin it with \`at (x,y)\` (spec 07 §2)`,
+      });
+    }
+  }
   const overridden = (e: EntityNode): boolean => overriddenEntities.has(e);
 
   // Every line is an obstacle: ridges fat, rivers and roads thin — a label
@@ -2714,7 +2732,7 @@ export function renderRegion(model: Model, body: string[], size: { w: number; h:
   // Label overrides (spec 07 §2)
   for (const o of model.labelOverrides) {
     const target = overrideTarget(model, o);
-    if (target?.kind !== "entity") continue;
+    if (target?.kind !== "entity" || !overridden(target)) continue;
     const key = keyOf(target);
     // The entity's NAME, however the author referred to it (#455). This printed
     // the reference, so `highkeep : north` labelled "High Keep" as "highkeep".

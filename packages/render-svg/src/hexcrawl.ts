@@ -4,7 +4,7 @@
  * states), routes through hex centers, and derived region boundaries.
  */
 
-import type { Address, AddressRange, Diagnostic, EntityNode, HexLineNode } from "@chartdown/core";
+import type { Address, AddressRange, Diagnostic, EntityNode, HexLineNode, LabelOverrideNode, Placement } from "@chartdown/core";
 import { slugify } from "@chartdown/core";
 import { LabelPlacer } from "./labels";
 import { gmTitleFor, labelsOn, labelTextFor, overrideTarget, pairOf, type Model } from "./model";
@@ -94,7 +94,31 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
   };
   // Names an author has placed by hand (#252); their default position is
   // skipped, or the label renders twice.
-  const overridden = new Set<object | undefined>(model.labelOverrides.map((o) => overrideTarget(model, o)));
+  //
+  // Only where the hint can be SITED. Dropping the default for a hint that then
+  // draws nothing loses the name altogether, which is the omission spec 07 §5
+  // forbids arriving from the other side (#455).
+  const hexAt = (a: Address): XY => center(colToNumber(a.col), a.row);
+  const siteOf = (o: LabelOverrideNode, target: EntityNode | HexLineNode): XY | null => {
+    const hint = o.hint;
+    if (hint.kind === "at") return hint.target.kind === "address" ? hexAt(hint.target) : null;
+    if (hint.kind === "sprawl" && hint.range.kind === "range") {
+      const a = hexAt(hint.range.from);
+      const b = hexAt(hint.range.to);
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+    if (hint.kind !== "side") return null;
+    const places: (Placement | AddressRange)[] = target.kind === "entity" ? target.placements : target.addresses;
+    const own = places.find((p): p is Address => p.kind === "address");
+    if (!own) return null;
+    const d = HEX_COMPASS[hint.compass.toLowerCase()] ?? { x: 0, y: -1 };
+    return { x: hexAt(own).x + d.x * hexW * 0.8, y: hexAt(own).y + d.y * R * 1.1 };
+  };
+  const overridden = new Set<object>();
+  for (const o of model.labelOverrides) {
+    const target = overrideTarget(model, o);
+    if (target && siteOf(o, target)) overridden.add(target);
+  }
 
   for (const line of model.hexLines) {
     for (const addr of line.addresses) {
@@ -280,7 +304,6 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
   // needs a route's drawn course, which is not kept after the route layer is
   // built, so it is REPORTED rather than silently ignored — the distinction
   // this whole class of bug is about.
-  const hexAt = (a: Address): XY => center(colToNumber(a.col), a.row);
   const captionFor = (e: EntityNode): string | null => e.texts[0] ?? e.name;
   for (const e of model.entities) {
     if (!model.chainOf(e.typeWord).includes("note")) continue;
@@ -312,21 +335,7 @@ export function renderHexcrawl(model: Model, body: string[], diagnostics: Diagno
     if (!target) continue; // unresolved (the parser's error), or withheld from this mode
     const label = target.kind === "entity" ? (target.name ?? target.ids[0]) : target.name;
     if (!label) continue;
-    const own = target.kind === "entity"
-      ? target.placements.find((p): p is Address => p.kind === "address")
-      : target.addresses.find((a): a is Address => a.kind === "address");
-    const base = own ? hexAt(own) : null;
-    const hint = o.hint;
-    let at: XY | null = null;
-    if (hint.kind === "at" && hint.target.kind === "address") at = hexAt(hint.target);
-    else if (hint.kind === "side" && base) {
-      const d = HEX_COMPASS[hint.compass.toLowerCase()] ?? { x: 0, y: -1 };
-      at = { x: base.x + d.x * hexW * 0.8, y: base.y + d.y * R * 1.1 };
-    } else if (hint.kind === "sprawl" && hint.range.kind === "range") {
-      const a = hexAt(hint.range.from);
-      const b = hexAt(hint.range.to);
-      at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    }
+    const at = siteOf(o, target);
     if (!at) {
       diagnostics.push({
         severity: "error",

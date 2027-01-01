@@ -92,13 +92,19 @@ export function entityAnchor(e: { ids: string[]; name: string | null }): string 
  * resolver, and all three renderers had one that missed display-name slugs.
  *
  * Undefined when the reference resolved to nothing (already the parser's error),
- * or when this mode withholds the entity. The override is withheld with it —
+ * or when this mode withholds what it names. The override is withheld with it —
  * its text is the entity's name, so drawing it would print a hidden name on the
  * players' sheet (spec 01 §6).
  */
 export function overrideTarget(model: Model, o: LabelOverrideNode): EntityNode | HexLineNode | undefined {
   if (o.targetLine === null) return undefined;
-  return model.entities.find((e) => e.line === o.targetLine) ?? model.hexLines.find((h) => h.line === o.targetLine);
+  const entity = model.entities.find((e) => e.line === o.targetLine);
+  if (entity) return entity;
+  const hex = model.hexLines.find((h) => h.line === o.targetLine);
+  // A ledger line stays in the player model and is fogged where it is drawn, so
+  // the strip that protects an entity has to be repeated for it here.
+  const withheld = model.mode === "player" && hex?.flags.some((f) => f === "hidden" || f === "unexplored" || f === "seen");
+  return withheld ? undefined : hex;
 }
 
 /**

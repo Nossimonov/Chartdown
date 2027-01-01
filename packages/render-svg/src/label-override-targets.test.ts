@@ -92,3 +92,30 @@ describe("an override never prints a hidden name on the players' sheet (spec 01 
     expect(renderSource(maps[kind]!, { mode: "player" }).svg).not.toContain("Secret Den");
   });
 });
+
+describe("a fogged hex keeps its name to itself", () => {
+  it.each(["unexplored", "seen", "hidden"])("an override on a hex marked %s prints nothing for players", (flag) => {
+    for (const ref of ['"Old Tower"', "old-tower"]) {
+      const source = `map: hexcrawl\ngrid: hex 8x6 pointy odd-row\n[hexes]\nC3 forest ruin "Old Tower" ${flag}\n[labels]\n${ref} : at E5\n`;
+      const at = drawn(renderSource(source, { mode: "gm" }).svg, "Old Tower");
+      expect(at).toHaveLength(1);
+      expect(drawn(renderSource(source, { mode: "player" }).svg, "Old Tower")).not.toContain(at[0]);
+    }
+  });
+});
+
+describe("a hint that cannot be placed leaves the name where it was, and says so", () => {
+  it.each([
+    ["a hexcrawl region by side", "map: hexcrawl\ngrid: hex 8x6 pointy odd-row\n[regions]\nrealm k \"Low March\" : B2..D4\n", "k : north"],
+    ["a hexcrawl route along itself", "map: hexcrawl\ngrid: hex 8x6 pointy odd-row\n[routes]\nroad k \"Low March\" : B2 C2 D2\n", "k : along k"],
+    ["a river by side", "map: region\nextent: 1000x800mi\n[paths]\nriver k \"Low March\" : path (100,100) (900,700)\n", "k : north"],
+    ["a river along itself", "map: region\nextent: 1000x800mi\n[paths]\nriver k \"Low March\" : path (100,100) (900,700)\n", "k : along k"],
+  ])("%s", (_, source, override) => {
+    const count = (svg: string): number => svg.toLowerCase().split(">low march<").length - 1;
+    const plain = renderSource(source);
+    const hinted = renderSource(`${source}[labels]\n${override}\n`);
+    expect(count(plain.svg)).toBe(1);
+    expect(count(hinted.svg)).toBe(1);
+    expect(hinted.diagnostics.length).toBeGreaterThan(plain.diagnostics.length);
+  });
+});
