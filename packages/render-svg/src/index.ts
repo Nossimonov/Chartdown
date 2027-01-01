@@ -8,7 +8,7 @@
 
 import { parse, type AddressRange, type Diagnostic, type DocumentNode, type EntityNode, type Pair, type ParseOptions, type Placement } from "@chartdown/core";
 import { battlemapFrame, renderBattlemap } from "./battlemap";
-import { titleBand } from "./grid";
+import { blobDisc, discCells, scaleOf, titleBand } from "./grid";
 import { hexFrame, renderHexcrawl } from "./hexcrawl";
 import { buildLegend } from "./legend";
 import { buildModel, pairOf, type Model, type RenderMode } from "./model";
@@ -293,7 +293,7 @@ function themeSubjects(model: Model): Map<string, number> {
 }
 
 /** Cells an entity's placements cover, as "col:row" keys (addresses, ranges, and area shapes). */
-function cellKeys(e: EntityNode): Set<string> {
+function cellKeys(e: EntityNode, scale: number): Set<string> {
   const keys = new Set<string>();
   const walk = (ps: Placement[]): void => {
     for (const p of ps) {
@@ -303,6 +303,9 @@ function cellKeys(e: EntityNode): Set<string> {
         addRange(p);
       } else if (p.kind === "shape" && p.shape === "area") {
         walk(p.args);
+      } else {
+        const disc = blobDisc(p, e.pairs, scale);
+        if (disc) for (const key of discCells(disc).keys()) keys.add(key);
       }
     }
   };
@@ -323,19 +326,20 @@ function cellKeys(e: EntityNode): Set<string> {
  * A floor above open ground is a contradiction worth flagging, not fixing.
  */
 function warnFlooredOpenStructures(
-  model: { entities: EntityNode[]; chainOf(word: string | null): string[] },
+  model: { entities: EntityNode[]; header: Map<string, string>; chainOf(word: string | null): string[] },
   levels: string[],
   diagnostics: Diagnostic[],
 ): void {
+  const scale = scaleOf(model);
   for (const e of model.entities) {
     if (e.archetype !== "structure" || !e.flags.includes("open")) continue;
     const li = levels.indexOf(e.level ?? "");
     if (li <= 0) continue; // topmost level: nothing but sky above
     const above = levels[li - 1]!;
-    const sky = cellKeys(e);
+    const sky = cellKeys(e, scale);
     for (const sib of model.entities) {
       if (sib === e || sib.level !== e.level || sib.archetype !== "structure") continue;
-      for (const c of cellKeys(sib)) sky.delete(c);
+      for (const c of cellKeys(sib, scale)) sky.delete(c);
     }
     for (const other of model.entities) {
       if (other.level !== above) continue;
@@ -343,7 +347,7 @@ function warnFlooredOpenStructures(
         other.archetype === "structure" ||
         (other.section === "terrain" && !model.chainOf(other.typeWord).includes("air"));
       if (!floors) continue;
-      const cells = cellKeys(other);
+      const cells = cellKeys(other, scale);
       const hit = [...sky].find((c) => cells.has(c));
       if (hit === undefined) continue;
       const [col, row] = hit.split(":").map(Number) as [number, number];

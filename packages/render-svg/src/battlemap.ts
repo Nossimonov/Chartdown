@@ -5,7 +5,7 @@
  */
 
 import type { Address, AddressRange, Diagnostic, EntityNode, LabelHint, Placement } from "@chartdown/core";
-import { CELL, cellCenter, cellKey, cellOrigin, edgeSegment, halfPlaneContext, MARGIN, measureInCells, measureToCells, mergeEdgeRuns, perimeterEdges, rangeRect, scaleOf, segKey, structureCells, surfaceCells, type Cell } from "./grid";
+import { blobDisc, CELL, cellCenter, cellKey, cellOrigin, edgeSegment, halfPlaneContext, MARGIN, measureInCells, measureToCells, mergeEdgeRuns, perimeterEdges, rangeRect, scaleOf, segKey, structureCells, surfaceCells, type Cell } from "./grid";
 import { anchorAttr, declaresOver, emitterOf, gmTitleFor, isCrossingShape, labelsOn, labelTextFor, overOf, pairOf, type Model } from "./model";
 import { GRID_LINE, hasBattlemapGlyph, INK, PAPER, wordTint } from "./theme";
 import { colLetters, colToNumber, el, esc as escapeText, fmt, inkStroke, levelSpan, measureToNumber, nearestOnPolyline, pip, pointsAttr, type Segment, shade, svgTitle, text, visibilityPolygon, type XY } from "./util";
@@ -1393,6 +1393,26 @@ export function renderBattlemap(
         // name the author wrote. Registered on the DRAWN course, since §7
         // anchors the label on the course as rendered.
         pendingTerrainLabels.push({ e, course: drawn });
+      } else if (p.kind === "shape" && p.shape === "blob") {
+        const disc = blobDisc(p, e.pairs, scaleOf(model));
+        if (!disc) continue; // a gridless point, which #436 is to refuse
+        // A TRUE CIRCLE, not the organic mass a region map draws (#456). That
+        // texture is cut inward by up to a third of the radius, which is
+        // invisible on a region and a lie on a grid: cells the blob covers
+        // would show bare floor. `area` is drawn plainly here for the same
+        // reason. The declared extent is exact either way (ADR 0025).
+        const { col, row } = disc.centre;
+        const cx = MARGIN + (col - 0.5) * CELL;
+        const cy = MARGIN + (row - 0.5) * CELL;
+        const r = (disc.diameter * CELL) / 2;
+        const pastTheField = cx - r < fieldRect.x || cy - r < fieldRect.y
+          || cx + r > fieldRect.x + fieldRect.w || cy + r > fieldRect.y + fieldRect.h;
+        const clip = pastTheField ? clipToField() : undefined;
+        const circle = (radius: number, paint: string): string =>
+          el("circle", { cx, cy, r: radius, fill: paint, "clip-path": clip });
+        areaParts.push(circle(r, zones?.edge ?? fill));
+        if (zones) areaParts.push(circle(Math.max(r - zones.width, 0), zones.core));
+        if (e.flags.includes("difficult")) areaParts.push(circle(r, "url(#hatch)"));
       } else if (p.kind === "relational" && p.form === "side-of") {
         pendingHalfPlanes.push({
           e, compass: p.compass, ref: p.ref, slot: layers.areas.push("") - 1, titleEl, anchor,

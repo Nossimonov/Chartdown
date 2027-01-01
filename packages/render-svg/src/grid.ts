@@ -165,8 +165,57 @@ export function surfaceCells(
       for (const [key, cell] of pathBandCells(vertices, width)) cells.set(key, cell);
       continue;
     }
+    const disc = blobDisc(p, e.pairs, ctx?.scale ?? 5);
+    if (disc) {
+      for (const [key, cell] of discCells(disc, ctx)) cells.set(key, cell);
+      continue;
+    }
     const flat = p.kind === "shape" ? p.args : [p];
     for (const [key, cell] of structureCells({ placements: flat })) cells.set(key, cell);
+  }
+  return cells;
+}
+
+/** A round mass on a grid: the cell it is centred on, and how many cells across. */
+export interface Disc {
+  centre: Cell;
+  diameter: number;
+}
+
+/**
+ * A `blob` anchored at a cell (spec 02 §9), or null for any other placement.
+ *
+ * Shared by the ink and the ground (#456). `surfaceCells` used to flatten a
+ * blob to its arguments, which is the centre cell, while the renderer drew
+ * nothing at all — so a `size=40ft` pool was one wet cell nobody could see.
+ */
+export function blobDisc(p: Placement, pairs: { key: string; value: string }[], scale: number): Disc | null {
+  if (p.kind !== "shape" || p.shape !== "blob") return null;
+  const at = p.args[0];
+  if (at?.kind !== "address") return null;
+  return {
+    centre: { col: colToNumber(at.col), row: at.row },
+    diameter: measureInCells(pairs.find((q) => q.key === "size")?.value, scale),
+  };
+}
+
+/**
+ * The cells a disc covers: those whose CENTRE is strictly inside it. The rule
+ * ADR 0038 gives a relational extent, for the same reason — one test per cell,
+ * and a tie goes outside, so a blob never covers ground past its declared size.
+ * Cells off the grid are ground nobody can stand on, so they are not covered.
+ */
+export function discCells({ centre, diameter }: Disc, bounds?: { cols: number; rows: number }): Map<string, Cell> {
+  const cells = new Map<string, Cell>();
+  const reach = Math.floor(diameter / 2);
+  const last = { col: bounds?.cols ?? Infinity, row: bounds?.rows ?? Infinity };
+  for (let col = Math.max(1, centre.col - reach); col <= Math.min(last.col, centre.col + reach); col++) {
+    for (let row = Math.max(1, centre.row - reach); row <= Math.min(last.row, centre.row + reach); row++) {
+      // Doubled, so the comparison is exact: no square root and no halves.
+      const dx = 2 * (col - centre.col);
+      const dy = 2 * (row - centre.row);
+      if (dx * dx + dy * dy < diameter * diameter) cells.set(cellKey({ col, row }), { col, row });
+    }
   }
   return cells;
 }
