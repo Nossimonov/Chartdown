@@ -228,6 +228,13 @@ export type LabelHint =
 export interface LabelOverrideNode {
   kind: "label-override";
   target: Ref;
+  /**
+   * The line of the entity or ledger line `target` resolved to, or null when it
+   * resolved to nothing (#455). Recorded because the parser is the one place
+   * that knows every spelling a reference may take: each renderer that looked
+   * the target up again accepted fewer of them, and dropped the rest in silence.
+   */
+  targetLine: number | null;
   hint: LabelHint;
   line: number;
 }

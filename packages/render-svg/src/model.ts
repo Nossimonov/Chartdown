@@ -87,6 +87,27 @@ export function entityAnchor(e: { ids: string[]; name: string | null }): string 
 }
 
 /**
+ * What a `[labels]` override names, found by the line the PARSER resolved it to
+ * (#455). Never by comparing `target` with ids and names here: that is a second
+ * resolver, and all three renderers had one that missed display-name slugs.
+ *
+ * Undefined when the reference resolved to nothing (already the parser's error),
+ * or when this mode withholds what it names. The override is withheld with it —
+ * its text is the entity's name, so drawing it would print a hidden name on the
+ * players' sheet (spec 01 §6).
+ */
+export function overrideTarget(model: Model, o: LabelOverrideNode): EntityNode | HexLineNode | undefined {
+  if (o.targetLine === null) return undefined;
+  const entity = model.entities.find((e) => e.line === o.targetLine);
+  if (entity) return entity;
+  const hex = model.hexLines.find((h) => h.line === o.targetLine);
+  // A ledger line stays in the player model and is fogged where it is drawn, so
+  // the strip that protects an entity has to be repeated for it here.
+  const withheld = model.mode === "player" && hex?.flags.some((f) => f === "hidden" || f === "unexplored" || f === "seen");
+  return withheld ? undefined : hex;
+}
+
+/**
  * The emitter on an entity: the `key=value` pair whose KEY IS A FIELD WORD,
  * else the vocabulary facet default of the same shape (#395, spec 04 §5).
  *
