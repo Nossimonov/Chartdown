@@ -713,6 +713,31 @@ function addressToken(a: Address | AddressRange | Edge): string {
 }
 
 /**
+ * One entity has one `size=` (#456). Pairs belong to the line and not to the
+ * shape beside them, so `blob H7 size=5 blob K3 size=1` reads as two sizes and
+ * means one: every renderer takes the first, and the second was dropped in
+ * silence. `size=` is normative for a blob (spec 02 §9), so that is refused.
+ * Several blobs SHARING a size are fine, and so is the same size written twice.
+ */
+function checkOneBlobSize(
+  placements: Placement[],
+  pairs: { key: string; value: string }[],
+  line: number,
+  diags: Diagnostic[],
+): void {
+  if (!placements.some((p) => p.kind === "shape" && p.shape === "blob")) return;
+  const sizes = [...new Set(pairs.filter((p) => p.key === "size").map((p) => p.value))];
+  if (sizes.length < 2) return;
+  diags.push(
+    error(
+      line,
+      `this line gives its blobs ${sizes.length} sizes (${sizes.map((v) => `size=${v}`).join(", ")}), and one entity has one `
+        + "`size=`, shared by every blob on it — put each size on a line of its own (spec 02 §9)",
+    ),
+  );
+}
+
+/**
  * Reports the FIRST grid address on the line and returns whether it did, so
  * the caller can suppress the grid-flavoured checks that follow. Two
  * diagnostics for one line is worse than the silence being fixed, and
@@ -1167,6 +1192,7 @@ export function parse(source: string, options: ParseOptions = {}): ParseResult {
     checkDeclaredStates(subject.typeWord, predicate.flags, vocabTable, raw.line, diags);
     checkFacetValues(predicate.pairs, raw.line, diags);
     checkPairKeys(subject.typeWord, predicate.pairs, vocabTable, raw.line, diags);
+    checkOneBlobSize(predicate.placements, predicate.pairs, raw.line, diags);
 
     const entity: EntityNode = {
       kind: "entity",

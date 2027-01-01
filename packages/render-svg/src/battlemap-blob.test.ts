@@ -118,3 +118,29 @@ describe("what reasons about ground", () => {
     expect(floored("blob K11 size=3")).toBe(false);
   });
 });
+
+describe("one entity has one size", () => {
+  const sizeErrors = (source: string): string[] =>
+    renderSource(source).diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
+  const region = (line: string): string => `map: region\nextent: 1000x800mi\n[terrain]\n${line}\n`;
+
+  it("refuses a second, different size on the line, on any map kind", () => {
+    for (const source of [
+      map("[terrain]", "mud m : blob H7 size=5 blob K3 size=1"),
+      region("forest f : blob (300,300) size=90mi blob (700,300) size=40mi"),
+    ]) {
+      const errors = sizeErrors(source);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("a line of its own");
+    }
+  });
+
+  it("draws and counts every blob that shares one", () => {
+    for (const line of ["mud m : blob D4 blob P10 size=3", "mud m : blob D4 size=3 blob P10 size=3"]) {
+      const { svg, diagnostics } = renderSource(map("[terrain]", line));
+      expect(diagnostics).toEqual([]);
+      expect(circles(svg).map((c) => c.r)).toEqual([48, 48]);
+      expect(cellsOf(line)).toHaveLength(18);
+    }
+  });
+});
